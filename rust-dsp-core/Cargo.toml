@@ -1,0 +1,8 @@
+[package]
+name = "maqamflow-dsp-core"
+version = "0.1.0"
+edition = "2021"
+description = "Reference zero-resynthesis DSP kernels for MaqamFlow Studio (GCC-PHAT, FDKF+DTD, 240-bin Maqam KDE, 'Urab-Safe curve, safe modal intervals, closed-loop EBU R128 trim)."
+license = "MIT"
+
+[dependencies]

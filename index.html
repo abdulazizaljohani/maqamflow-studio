@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مقام فلو ستوديو — الإنتاج والتوزيع والمكساج الصوتي الفوري</title>
+  <meta name="description" content="منصة مؤتمتة فورية لإنتاج وتوزيع ومكساج الشيلات والإنشاد والسامري والأغنية العربية مع حفظ كامل لموجة الصوت البشري الأصلية وتصحيح مقامات ربع التون الحافظ للعُرَب." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div>
+        <h1>مقام فلو ستوديو</h1>
+        <p class="subtitle">الإنتاج والتوزيع والمكساج الفوري للموسيقى العربية والخليجية</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span id="statusDot" class="status-indicator" aria-live="polite">
+        <span class="dot"></span>
+        <span id="statusText">جاهز للتشغيل</span>
+      </span>
+      <span class="spec-chip" id="srBadge">48 kHz · Float32</span>
+    </div>
+  </header>
+
+  <div id="hwWarning" class="alert-banner hidden" role="alert">
+    <strong>تنبيه مسار الصوت:</strong>
+    <span id="hwWarningText"></span>
+  </div>
+
+  <main class="workspace">
+    <!-- Control Strip -->
+    <section class="control-deck" aria-label="إعدادات الجلسة والتحكم">
+      <div class="action-row">
+        <button id="btnDemo" class="btn btn-primary" type="button">
+          تجربة فورية (بياتي مع تسرب سماعة)
+        </button>
+        <button id="btnRecord" class="btn btn-record" type="button">
+          تسجيل حي بالمايكروفون
+        </button>
+        <label class="btn btn-secondary file-btn" for="fileUpload">
+          رفع تسجيل صوتي
+          <input id="fileUpload" type="file" accept="audio/*" hidden />
+        </label>
+        <div class="meter-wrap" title="مستوى الدخل اللحظي">
+          <span class="meter-label">الدخل</span>
+          <div class="meter-track"><div id="liveMeterFill" class="meter-fill"></div></div>
+          <span id="liveMeterDb" class="mono">-∞ dB</span>
+        </div>
+      </div>
+
+      <div class="params-grid">
+        <label class="field">
+          <span>القالب الإيقاعي المرجعي</span>
+          <select id="selStyle"></select>
+        </label>
+
+        <label class="field">
+          <span>السرعة الإيقاعية <strong id="bpmVal" class="mono">92 BPM</strong></span>
+          <input id="rngBpm" type="range" min="65" max="135" step="1" value="92" />
+        </label>
+
+        <label class="field">
+          <span>المقام المستهدف</span>
+          <select id="selMaqam"></select>
+        </label>
+
+        <label class="field">
+          <span>قوة تصحيح ربع التون <strong id="retuneVal" class="mono">72%</strong></span>
+          <input id="rngRetune" type="range" min="0" max="100" step="1" value="72" />
+        </label>
+
+        <label class="field">
+          <span>مقام التجربة الفورية</span>
+          <select id="selDemoMaqam">
+            <option value="bayati">بياتي (ربع تون — مع عُرَب)</option>
+            <option value="hijaz">حجاز (ثانية زائدة — مع عُرَب)</option>
+            <option value="rast">راست (ثالثة محايدة — مع عُرَب)</option>
+          </select>
+        </label>
+
+        <label class="field toggle-field">
+          <span>عزل تسرب السماعة المرجعي (FDKF + DTD)</span>
+          <input id="chkBleed" type="checkbox" checked />
+        </label>
+      </div>
+
+      <div id="countInBar" class="countin-bar hidden" aria-live="assertive">
+        <span id="countInText">استعد للعدّ التنازلي...</span>
+        <div class="beat-dots">
+          <span class="b-dot" data-beat="0"></span>
+          <span class="b-dot" data-beat="1"></span>
+          <span class="b-dot" data-beat="2"></span>
+          <span class="b-dot" data-beat="3"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instant A/B Playback Transport -->
+    <section class="transport-deck" aria-label="المشغل والمقارنة الفورية">
+      <div class="transport-left">
+        <button id="btnPlay" class="btn btn-play" type="button" disabled>تشغيل</button>
+        <button id="btnStopPlay" class="btn btn-secondary" type="button" disabled>إيقاف</button>
+        <span id="timeReadout" class="mono time-readout">00:00.0 / 00:00.0</span>
+      </div>
+      <div class="ab-group" role="group" aria-label="اختيار المسار للمقارنة">
+        <button class="ab-btn active" data-mode="master" type="button" disabled>الماستر النهائي</button>
+        <button class="ab-btn" data-mode="raw" type="button" disabled>الخام قبل المعالجة</button>
+        <button class="ab-btn" data-mode="vocal" type="button" disabled>الغناء المنظف</button>
+        <button class="ab-btn" data-mode="arrangement" type="button" disabled>التوزيع الشرقي</button>
+        <button class="ab-btn" data-mode="beat" type="button" disabled>الإيقاع فقط</button>
+      </div>
+    </section>
+
+    <!-- Key Telemetry Metrics Strip -->
+    <section class="telemetry-strip" aria-label="ملخص القياسات الهندسية">
+      <div class="metric">
+        <span class="metric-label">زمن المعالجة بعد الإيقاف</span>
+        <strong id="mTotalMs" class="mono gold">— ms</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">المقام والقرار المكتشف</span>
+        <strong id="mMaqam">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">عزل التسرب / حماية الغناء</span>
+        <strong id="mBleed" class="mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">العُرَب المحمية</span>
+        <strong id="mUrab" class="mono emerald">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label">الجهارة والقمم الحقيقية</span>
+        <strong id="mLufs" class="mono">—</strong>
+      </div>
+    </section>
+
+    <!-- Visual Analysis Workspace -->
+    <section class="studio-grid">
+      <article class="panel panel-wide">
+        <div class="panel-head">
+          <h2>الموجة الصوتية والقفل الطوري (GCC-PHAT + FDKF)</h2>
+          <span id="syncDetail" class="mono muted-note">انتظار الإشارة الصوتية</span>
+        </div>
+        <canvas id="cvWaveform" class="studio-canvas" height="165"></canvas>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>حلقة المقام 240 خانة (دقة 5 سنت)</h2>
+          <span id="tonicDetail" class="mono muted-note">قرار عائم ±0.5c</span>
+        </div>
+        <canvas id="cvMaqam" class="studio-canvas square-canvas" height="250"></canvas>
+        <div id="candidateList" class="candidate-list"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>منحنى النغمة وحماية العُرَب والاهتزاز</h2>
+          <span id="pitchErrDetail" class="mono muted-note">خطأ: — ← —</span>
+        </div>
+        <canvas id="cvPitch" class="studio-canvas" height="250"></canvas>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>فكّ القناع الطيفي الديناميكي (4 حزم)</h2>
+          <span class="mono muted-note">تُحفر على التوزيع فقط</span>
+        </div>
+        <canvas id="cvUnmask" class="studio-canvas" height="190"></canvas>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>تقرير سلسلة المكساج والماسترينغ (148 معامل)</h2>
+          <span id="lufsLoopNote" class="mono muted-note">قياس ثنائي مغلق</span>
+        </div>
+        <div id="pipelineBreakdown" class="breakdown-list">
+          <p class="empty-hint">اضغط «تجربة فورية» أو سجّل بصوتك لعرض ميزانية الزمن الفعلية بالمللي ثانية ومعاملات الـ DSP.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Export Bar -->
+    <section class="export-bar" aria-label="تصدير الملفات النهائية">
+      <div class="export-info">
+        <strong>التصدير الاحترافي دون فقدان جودة</strong>
+        <span>صوتك البشري الأصلي (PCM) محفوظ 100% دون أي استنساخ أو إعادة تخليق</span>
+      </div>
+      <div class="export-actions">
+        <button id="btnExpMaster" class="btn btn-primary" type="button" disabled>تحميل الماستر (WAV 24-bit)</button>
+        <button id="btnExpVocal" class="btn btn-secondary" type="button" disabled>مسار الغناء المعالج</button>
+        <button id="btnExpArr" class="btn btn-secondary" type="button" disabled>مسار التوزيع فقط</button>
+        <button id="btnExpScala" class="btn btn-secondary" type="button" disabled>جدول دوزان (.scl)</button>
+        <button id="btnExpJson" class="btn btn-secondary" type="button" disabled>معاملات المكساج (.json)</button>
+      </div>
+    </section>
+
+    <details class="arch-note">
+      <summary>الحدود الهندسية والربط مع المرحلة الثانية والثالثة (GPU / Cloud Rust)</summary>
+      <div class="arch-body">
+        <p>تعمل هذه النسخة بالكامل فورياً داخل المتصفح عبر محرك DSP حقيقي بـ JavaScript وAudioWorklet دون خادم GPU خارجي. ويتضمن المستودع نواة <code>rust-dsp-core/</code> المطابقة للخوارزميات الحرجة مع التصحيحات السبعة المعتمدة:</p>
+        <ul>
+          <li>تنقيح قمة القرار القطعية المكافئة على متجه الارتباط <code>score_vec</code> مع قالب قفلات مستقل <code>T_cad</code>.</li>
+          <li>كاشف الكلام المزدوج <code>Double-Talk Detector</code> لتجميد أوزان مرشح كالمان أثناء الغناء.</li>
+          <li>فحص مسافات البيدال (700±25 أو 500±25 سنت) قبل توليد أي ديايد وتري لحماية الصبا والسيكاه والحجاز.</li>
+          <li>حلقة قياس <code>EBU R128</code> المغلقة ثنائية المرور بعد المحدد الحقيقي للقمم (<code>-1.0 dBTP</code>).</li>
+          <li>تنبيه فوري لخفض تردد المايكروفون عند اتصال سماعات Bluetooth (وضع HFP/SCO 16 kHz) والتحقق من تعطيل AEC/AGC.</li>
+          <li>في المرحلتين 2 و3 تُربط حاويات GPU (<code>Mel-Band RoFormer TensorRT FP16</code> + <code>FCPE</code> + مكتبة <code>libsfizz SFZ</code> المملوكة + <code>ACE-Step 1.5 Maqam-LoRA</code>) عبر واجهة WebTransport/WebSocket الثنائية.</li>
+        </ul>
+      </div>
+    </details>
+  </main>
+
+  <footer class="footer">
+    <span>مقام فلو ستوديو — معالجة صوتية حتمية 100% دون استنساخ</span>
+    <span class="mono">EBU R128 · 48 kHz / 24-bit · Zero-Resynthesis DSP</span>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
