@@ -379,9 +379,13 @@ export function computeUrabSafeShiftCurve(
       continue;
     }
     voicedCount++;
-    const prev = t > 0 && vadMask[t - 1] ? absCents[t - 1] : absCents[t];
-    const next = t < n - 1 && vadMask[t + 1] ? absCents[t + 1] : absCents[t];
-    const vel = Math.abs((next - prev) / (2 * dt));
+    // 50ms span suppresses 10ms mic YIN jitter while still catching genuine rapid Arabic 'Urab flicks!
+    const prevIdx = Math.max(0, t - 2);
+    const nextIdx = Math.min(n - 1, t + 2);
+    const prev = vadMask[prevIdx] ? absCents[prevIdx] : absCents[t];
+    const next = vadMask[nextIdx] ? absCents[nextIdx] : absCents[t];
+    const spanDt = Math.max(dt, (nextIdx - prevIdx) * dt);
+    const vel = Math.abs((next - prev) / spanDt);
 
     const { errCents } = nearestMaqamDegree(macroCents[t], scaleCentsRing);
     errorBeforeCents[t] = errCents;

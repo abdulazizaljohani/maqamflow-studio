@@ -457,7 +457,7 @@ function applyTruePeakLimiter(left, right, sr, gainDb, ceilingDbtp = -1.0, looka
   const outL = new Float32Array(n);
   const outR = new Float32Array(n);
   const gLin = dbToLin(gainDb);
-  const ceilLin = dbToLin(ceilingDbtp - 0.18); // guard inter-sample overs strictly <= ceilingDbtp
+  const ceilLin = dbToLin(ceilingDbtp - 0.45); // guard real transient inter-sample overs strictly <= ceilingDbtp
   const lookSamples = Math.max(1, Math.round((lookaheadMs / 1000) * sr));
   const rel = Math.exp(-1 / (0.065 * sr));
   let curGain = 1.0;
