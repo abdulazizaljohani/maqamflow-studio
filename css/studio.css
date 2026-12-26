@@ -344,6 +344,10 @@ html, body {
   cursor: pointer;
 }
 
+.span-full {
+  grid-column: 1 / -1;
+}
+
 .countin-bar {
   display: flex;
   align-items: center;

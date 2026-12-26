@@ -1,12 +1,16 @@
 /**
- * MaqamFlow Studio — Module 2: Microtonal Heterophonic & Call-and-Response Arrangement Engine
- * - Dynamic Scala (.scl) microtonal tuning generator locked to floating tonic tau_0*.
- * - FIX #4: Verifies exact cent interval before generating fifth/fourth pedal dyads
- *   so Saba / Sikah / Hijaz never trigger dissonant drones.
- * - Synthesizes 3 100%-owned microtonal acoustic stems locked to reference Dum grid:
- *   1) Modal Sub-Bass & Warm String/Ah'at Pad (harmonic bedrock)
- *   2) Heterophonic Oud (Karplus-Strong plucked string shadowing sung degrees softly)
- *   3) Call-and-Response Qanun / Nay Lazzma (replies during vocal pauses >= 1.5 beats!)
+ * MaqamFlow Studio — Module 2: Full 8-Instrument Microtonal Heterophonic & Hybrid Arrangement Engine
+ * 100%-owned procedural synthesis across ALL 8 Eastern Ensemble instruments specified in the research:
+ *   1) Oud (عود) — Karplus-Strong heterophonic shadowing
+ *   2) Qanun (قانون) — shimmering zither Call-and-Response Lazzma
+ *   3) Nay (ناي) — breathy reed replies
+ *   4) Kola (كولة) — deeper velvet end-blown flute counter-phrase
+ *   5) Rababa (ربابة) — bowed desert string drone & expressive slide (Khaleeji/Bedouin!)
+ *   6) Arabic Strings (كمانات عربية) — octave/safe-fifth chorus ensemble
+ *   7) Cello (تشيللو) — warm bowed Qarar/Ghammaz bass bed
+ *   8) Modal Sub-Bass (باص مقامي) — locked strictly to Reference Dum hits
+ * Plus: Ah'at human-formant modal choir bed + Path 5-b Phase-Locked Harmonic Texture.
+ * Includes FIX #4: strict cent interval check (700±25 or 500±25) before voicing modal pedal dyads.
  */
 
 import { MAQAM_BY_ID, F_REF } from './maqam-pitch.js';
@@ -20,9 +24,6 @@ function degreeToHz(maqamDegrees, tonicCents, degreeIndex, octaveOffset = 0) {
   return F_REF * Math.pow(2, totalCents / 1200);
 }
 
-/**
- * Generates standard Scala (.scl) tuning file string locked to detected floating tonic.
- */
 export function generateScalaTuning(maqamId, tonicCents) {
   const maqam = MAQAM_BY_ID[maqamId] || MAQAM_BY_ID.bayati;
   const lines = [
@@ -32,26 +33,19 @@ export function generateScalaTuning(maqamId, tonicCents) {
     `${maqam.degrees.length}`,
     `!`,
   ];
-  for (let i = 1; i < maqam.degrees.length; i++) {
-    lines.push(`${maqam.degrees[i].toFixed(2)}`);
-  }
+  for (let i = 1; i < maqam.degrees.length; i++) lines.push(`${maqam.degrees[i].toFixed(2)}`);
   lines.push('1200.00');
   return lines.join('\n');
 }
 
-/**
- * FIX #4: Verify exact cent interval before voicing a modal pedal dyad.
- * Avoids hardcoding [anchor, anchor+4] on Saba/Sikah/Hijaz where degree + 4 may not be a pure 5th.
- */
 export function selectSafePedalIntervalCents(maqamDegrees, anchorIdx = 0) {
   const len = maqamDegrees.length;
   const baseCents = maqamDegrees[((anchorIdx % len) + len) % len];
-  let best = 1200; // Octave is always consonant
-
+  let best = 1200;
   for (let d = 1; d < len; d++) {
     const rawDiff = ((maqamDegrees[(anchorIdx + d) % len] - baseCents) % 1200 + 1200) % 1200;
-    if (Math.abs(rawDiff - 700) <= 25) return rawDiff; // Pure fifth (preferred)
-    if (Math.abs(rawDiff - 500) <= 25) best = rawDiff; // Pure fourth fallback
+    if (Math.abs(rawDiff - 700) <= 25) return rawDiff;
+    if (Math.abs(rawDiff - 500) <= 25) best = rawDiff;
   }
   return best;
 }
@@ -63,48 +57,35 @@ function addStereo(L, R, idx, val, pan = 0) {
   R[idx] += val * Math.sin(angle);
 }
 
-/** Warm Karplus-Strong Oud pluck tuned to microtonal Hz */
 function synthOudPluck(L, R, startSample, durSamples, freqHz, sr, vel, pan, rng) {
   const delayLen = clamp(Math.round(sr / Math.max(65, freqHz)), 16, 1200);
   const ring = new Float32Array(delayLen);
-  // Warm lowpassed excitation burst
   let excLp = 0;
   for (let i = 0; i < delayLen; i++) {
-    const n = rng() * 2 - 1;
-    excLp += 0.28 * (n - excLp);
+    excLp += 0.28 * ((rng() * 2 - 1) - excLp);
     ring[i] = excLp * vel;
   }
-  let ptr = 0;
-  let prev = 0;
-  const damp = 0.992;
+  let ptr = 0, prev = 0;
   for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
     const cur = ring[ptr];
-    const next = (cur + prev) * 0.5 * damp;
+    ring[ptr] = (cur + prev) * 0.5 * 0.992;
     prev = cur;
-    ring[ptr] = next;
     ptr = (ptr + 1) % delayLen;
     const t = i / durSamples;
     const env = i < 40 ? i / 40 : t > 0.85 ? (1 - t) / 0.15 : 1;
-    // Slight body resonance softness
     addStereo(L, R, startSample + i, cur * env * 0.42, pan);
   }
 }
 
-/** Bright shimmering Qanun pluck (double-course zither feel) */
 function synthQanunPluck(L, R, startSample, durSamples, freqHz, sr, vel, pan, rng) {
   const delayLen = clamp(Math.round(sr / Math.max(120, freqHz)), 16, 800);
   const ring = new Float32Array(delayLen);
-  for (let i = 0; i < delayLen; i++) {
-    ring[i] = (rng() * 2 - 1) * vel * 0.8;
-  }
-  let ptr = 0;
-  let prev = 0;
-  const damp = 0.994;
+  for (let i = 0; i < delayLen; i++) ring[i] = (rng() * 2 - 1) * vel * 0.8;
+  let ptr = 0, prev = 0;
   for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
     const cur = ring[ptr];
-    const next = (0.62 * cur + 0.38 * prev) * damp;
+    ring[ptr] = (0.62 * cur + 0.38 * prev) * 0.994;
     prev = cur;
-    ring[ptr] = next;
     ptr = (ptr + 1) % delayLen;
     const t = i / durSamples;
     const env = i < 24 ? i / 24 : t > 0.8 ? (1 - t) / 0.2 : 1;
@@ -113,68 +94,123 @@ function synthQanunPluck(L, R, startSample, durSamples, freqHz, sr, vel, pan, rn
   }
 }
 
-/** Breathy Arabic Nay phrase note */
-function synthNayNote(L, R, startSample, durSamples, freqHz, sr, vel, pan, rng) {
-  let phase = 0;
-  let breathLp = 0;
+function synthNayOrKola(L, R, startSample, durSamples, freqHz, sr, vel, pan, rng, isKola = false) {
+  const f = isKola ? freqHz * 0.5 : freqHz;
+  let phase = 0, breathLp = 0;
   for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
     const t = i / sr;
     const norm = i / Math.max(1, durSamples);
-    const vib = norm > 0.22 ? Math.sin(2 * Math.PI * 5.4 * t) * 0.0045 : 0;
-    phase += (2 * Math.PI * freqHz * (1 + vib)) / sr;
-    const tone = Math.sin(phase) * 0.72 + Math.sin(phase * 2) * 0.16 + Math.sin(phase * 3) * 0.04;
-    const bn = rng() * 2 - 1;
-    breathLp += 0.16 * (bn - breathLp);
-    const attack = Math.min(1, t / 0.09);
-    const release = norm > 0.78 ? (1 - norm) / 0.22 : 1;
-    const env = attack * release;
-    addStereo(L, R, startSample + i, (tone + breathLp * 0.22) * env * vel * 0.24, pan);
+    const vib = norm > 0.22 ? Math.sin(2 * Math.PI * (isKola ? 4.8 : 5.4) * t) * 0.0045 : 0;
+    phase += (2 * Math.PI * f * (1 + vib)) / sr;
+    const tone = isKola
+      ? Math.sin(phase) * 0.82 + Math.sin(phase * 2) * 0.14
+      : Math.sin(phase) * 0.72 + Math.sin(phase * 2) * 0.16 + Math.sin(phase * 3) * 0.04;
+    breathLp += (isKola ? 0.11 : 0.16) * ((rng() * 2 - 1) - breathLp);
+    const env = Math.min(1, t / 0.09) * (norm > 0.78 ? (1 - norm) / 0.22 : 1);
+    addStereo(L, R, startSample + i, (tone + breathLp * (isKola ? 0.3 : 0.22)) * env * vel * 0.23, pan);
   }
 }
 
-/** Modal Sub-Bass hit locked to Dum */
-function synthModalBass(L, R, startSample, durSamples, freqHz, sr, vel) {
-  // Keep bass comfortably in 55-125 Hz sub/chest zone
+/** Desert bowed Rababa (warm nasal bow texture with micro-glide) */
+function synthRababaPhrase(L, R, startSample, durSamples, freqHz, sr, vel, pan, rng) {
+  let phase = 0, bp = 0, prev = 0;
+  for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
+    const t = i / sr;
+    const norm = i / Math.max(1, durSamples);
+    const glide = norm < 0.18 ? -0.028 * (1 - norm / 0.18) : 0;
+    const vib = norm > 0.25 ? Math.sin(2 * Math.PI * 5.2 * t) * 0.005 : 0;
+    phase += (2 * Math.PI * freqHz * (1 + glide + vib)) / sr;
+    // Bowed string rich sawtooth filtered by nasal body formant
+    let saw = 0;
+    for (let h = 1; h <= 6; h++) saw += Math.sin(phase * h) / (h * 0.85);
+    const bowNoise = (rng() * 2 - 1) * 0.05;
+    const sig = saw * 0.32 + bowNoise;
+    bp += 0.18 * ((sig - prev) - bp);
+    prev = sig;
+    const env = Math.min(1, t / 0.11) * (norm > 0.8 ? (1 - norm) / 0.2 : 1);
+    addStereo(L, R, startSample + i, (saw * 0.16 + bp * 0.55) * env * vel * 0.26, pan);
+  }
+}
+
+/** Modal Sub-Bass & bowed Cello Qarar/Ghammaz anchor */
+function synthModalBassAndCello(bassL, bassR, celloL, celloR, startSample, durSamples, freqHz, sr, vel) {
   let f = freqHz;
   while (f > 115) f *= 0.5;
   while (f < 54) f *= 2;
-  let phase = 0;
-  for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
+  const fc = f * 2; // Cello one octave above sub-bass
+  let pSub = 0, pCel = 0, pCel2 = 0;
+  for (let i = 0; i < durSamples && startSample + i < bassL.length; i++) {
     const t = i / sr;
-    phase += (2 * Math.PI * f) / sr;
-    const env = (i < 120 ? i / 120 : 1) * Math.exp(-t * 2.4);
-    const sig = (Math.sin(phase) + 0.18 * Math.sin(phase * 2)) * env * vel * 0.36;
-    addStereo(L, R, startSample + i, sig, 0);
+    const norm = i / Math.max(1, durSamples);
+    pSub += (2 * Math.PI * f) / sr;
+    pCel += (2 * Math.PI * fc) / sr;
+    pCel2 += (2 * Math.PI * fc * 1.003) / sr;
+    const envSub = (i < 120 ? i / 120 : 1) * Math.exp(-t * 2.4);
+    const envCel = Math.min(1, t / 0.12) * (norm > 0.72 ? (1 - norm) / 0.28 : 1);
+    addStereo(bassL, bassR, startSample + i, (Math.sin(pSub) + 0.18 * Math.sin(pSub * 2)) * envSub * vel * 0.34, 0);
+    const cel = (Math.sin(pCel) * 0.5 + Math.sin(pCel2) * 0.32 + Math.sin(pCel * 2) * 0.18) * envCel * vel * 0.14;
+    addStereo(celloL, celloR, startSample + i, cel, -0.22);
   }
 }
 
-/** Lush Vocal/String Ah'at modal pad over pure consonant interval */
-function addModalPadSegment(L, R, startSample, durSamples, rootHz, intervalCents, sr, vel) {
+/** Arabic Strings Ensemble + optional Ah'at vocal choir drone over safe consonant interval */
+function addStringsAndAhatPad(strL, strR, startSample, durSamples, rootHz, intervalCents, sr, vel, withAhat = false) {
   let f1 = rootHz;
   while (f1 > 210) f1 *= 0.5;
   while (f1 < 98) f1 *= 2;
   const f2 = f1 * Math.pow(2, intervalCents / 1200);
   const f3 = f1 * 2;
-  let p1 = 0, p2 = 0, p3 = 0, p4 = 0;
-  for (let i = 0; i < durSamples && startSample + i < L.length; i++) {
+  let p1 = 0, p2 = 0, p3 = 0, p4 = 0, a1 = 0, a2 = 0;
+  const wA = (2 * Math.PI * 660) / sr; // "آه" open vowel formant
+  const rA = 0.96;
+
+  for (let i = 0; i < durSamples && startSample + i < strL.length; i++) {
     const t = i / sr;
     const norm = i / Math.max(1, durSamples);
     const env = Math.sin(Math.PI * norm) ** 0.75;
-    const chorus = 0.0028 * Math.sin(2 * Math.PI * 0.35 * t);
+    const chorus = 0.003 * Math.sin(2 * Math.PI * 0.35 * t);
     p1 += (2 * Math.PI * f1) / sr;
     p2 += (2 * Math.PI * f2 * (1 + chorus)) / sr;
     p3 += (2 * Math.PI * f3 * (1 - chorus)) / sr;
-    p4 += (2 * Math.PI * f1 * 1.003) / sr;
-    const sL = (Math.sin(p1) * 0.45 + Math.sin(p2) * 0.25 + Math.sin(p3) * 0.18 + Math.sin(p4) * 0.2) * env * vel * 0.15;
-    const sR = (Math.sin(p1 + 0.3) * 0.42 + Math.sin(p2 - 0.25) * 0.28 + Math.sin(p3 + 0.4) * 0.2 + Math.sin(p4 - 0.3) * 0.18) * env * vel * 0.15;
-    L[startSample + i] += sL;
-    R[startSample + i] += sR;
+    p4 += (2 * Math.PI * f1 * 1.004) / sr;
+    let sL = (Math.sin(p1) * 0.44 + Math.sin(p2) * 0.25 + Math.sin(p3) * 0.18 + Math.sin(p4) * 0.18) * env * vel * 0.14;
+    let sR = (Math.sin(p1 + 0.35) * 0.42 + Math.sin(p2 - 0.25) * 0.27 + Math.sin(p3 + 0.4) * 0.19 + Math.sin(p4 - 0.3) * 0.18) * env * vel * 0.14;
+    if (withAhat) {
+      const excit = Math.sin(p1) * 0.6 + Math.sin(p2) * 0.4;
+      const y = excit + 2 * rA * Math.cos(wA) * a1 - rA * rA * a2;
+      a2 = a1; a1 = y;
+      const choir = y * 0.012 * env * vel;
+      sL += choir; sR += choir * 0.92;
+    }
+    strL[startSample + i] += sL;
+    strR[startSample + i] += sR;
   }
 }
 
 /**
- * Find vocal pause intervals >= minPauseSec for authentic Call-and-Response fills.
+ * Path 5-b: Phase-Locked Harmonic Atmospheric Texture layer (browser stand-in for ACE-Step 1.5 Maqam-LoRA
+ * when no H100 GPU worker is attached — locked strictly to Reference Dum hits & floating tonic!).
  */
+function addHybridLoRaTexture(L, R, beatGrid, tonicHz, safeIntervalCents, sr) {
+  const f1 = tonicHz < 160 ? tonicHz * 2 : tonicHz;
+  const f2 = f1 * Math.pow(2, safeIntervalCents / 1200);
+  let p1 = 0, p2 = 0, p3 = 0;
+  for (const bar of beatGrid.bars) {
+    const dur = Math.max(1, bar.endSample - bar.startSample);
+    for (let i = 0; i < dur && bar.startSample + i < L.length; i++) {
+      const t = i / dur;
+      const swell = Math.sin(Math.PI * t) ** 1.35;
+      const lfo = 0.72 + 0.28 * Math.sin(2 * Math.PI * (t * 2));
+      p1 += (2 * Math.PI * f1) / sr;
+      p2 += (2 * Math.PI * f2) / sr;
+      p3 += (2 * Math.PI * f1 * 3) / sr;
+      const tex = (Math.sin(p1) * 0.25 + Math.sin(p2) * 0.22 + Math.sin(p3) * 0.06) * swell * lfo * 0.095;
+      L[bar.startSample + i] += tex * 1.05;
+      R[bar.startSample + i] += tex * 0.88;
+    }
+  }
+}
+
 function findVocalPauses(pitchData, minPauseSec = 0.55) {
   const { vadMask, fsFrames } = pitchData;
   const minFrames = Math.round(minPauseSec * fsFrames);
@@ -191,33 +227,22 @@ function findVocalPauses(pitchData, minPauseSec = 0.55) {
     }
   }
   if (start !== -1 && vadMask.length - start >= minFrames) {
-    pauses.push({
-      startSec: start / fsFrames,
-      endSec: vadMask.length / fsFrames,
-      durSec: (vadMask.length - start) / fsFrames,
-    });
+    pauses.push({ startSec: start / fsFrames, endSec: vadMask.length / fsFrames, durSec: (vadMask.length - start) / fsFrames });
   }
   return pauses;
 }
 
 function nearestDegreeIndex(absCents, tonicCents, maqamDegrees) {
   const rel = ((absCents - tonicCents) % 1200 + 1200) % 1200;
-  let bestIdx = 0;
-  let bestDiff = Infinity;
+  let bestIdx = 0, bestDiff = Infinity;
   for (let i = 0; i < maqamDegrees.length; i++) {
     let d = Math.abs(rel - maqamDegrees[i]);
     if (d > 600) d = 1200 - d;
-    if (d < bestDiff) {
-      bestDiff = d;
-      bestIdx = i;
-    }
+    if (d < bestDiff) { bestDiff = d; bestIdx = i; }
   }
   return bestIdx;
 }
 
-/**
- * Renders full microtonal heterophonic & call-and-response arrangement stems.
- */
 export function buildMicrotonalArrangement({
   beatGrid,
   refBpm,
@@ -227,20 +252,20 @@ export function buildMicrotonalArrangement({
   totalSamples,
   sampleRate = 48000,
   styleId = 'samri',
+  hasAhat = false,
+  mode = '5a', // '5a' = Symbolic/Modular fast, '5b' = Hybrid + Phase-Locked Texture
 }) {
   const t0 = performance.now();
   const maqam = MAQAM_BY_ID[maqamId] || MAQAM_BY_ID.bayati;
   const rng = createRng(maqam.id.length * 4211 + Math.round(tonicCents));
   const scalaText = generateScalaTuning(maqam.id, tonicCents);
 
-  const bassL = new Float32Array(totalSamples);
-  const bassR = new Float32Array(totalSamples);
-  const padL = new Float32Array(totalSamples);
-  const padR = new Float32Array(totalSamples);
-  const oudL = new Float32Array(totalSamples);
-  const oudR = new Float32Array(totalSamples);
-  const lazzmaL = new Float32Array(totalSamples);
-  const lazzmaR = new Float32Array(totalSamples);
+  const bassL = new Float32Array(totalSamples), bassR = new Float32Array(totalSamples);
+  const celloL = new Float32Array(totalSamples), celloR = new Float32Array(totalSamples);
+  const padL = new Float32Array(totalSamples), padR = new Float32Array(totalSamples);
+  const oudL = new Float32Array(totalSamples), oudR = new Float32Array(totalSamples);
+  const lazzmaL = new Float32Array(totalSamples), lazzmaR = new Float32Array(totalSamples);
+  const textureL = new Float32Array(totalSamples), textureR = new Float32Array(totalSamples);
 
   const safeIntervalCents = selectSafePedalIntervalCents(maqam.degrees, 0);
   const tonicHz = F_REF * Math.pow(2, tonicCents / 1200);
@@ -250,17 +275,15 @@ export function buildMicrotonalArrangement({
   const secPerBeat = 60 / refBpm;
   const { f0Hz, vadMask, fsFrames } = pitchData;
   const events = [];
+  const activeInstruments = new Set(['bass', 'cello', 'strings', 'oud']);
 
-  // 1) Bar-by-bar modal bass + verified safe drone pad + heterophonic Oud shadowing
   for (const bar of beatGrid.bars) {
     const startF = Math.floor(bar.startSec * fsFrames);
     const endF = Math.min(f0Hz.length, Math.floor(bar.endSec * fsFrames));
-    let avgDeg = 0;
-    let cnt = 0;
+    let avgDeg = 0, cnt = 0;
     for (let f = startF; f < endF; f++) {
       if (vadMask[f] && f0Hz[f] > 55) {
-        const c = 1200 * Math.log2(f0Hz[f] / F_REF);
-        avgDeg += nearestDegreeIndex(c, tonicCents, maqam.degrees);
+        avgDeg += nearestDegreeIndex(1200 * Math.log2(f0Hz[f] / F_REF), tonicCents, maqam.degrees);
         cnt++;
       }
     }
@@ -269,64 +292,51 @@ export function buildMicrotonalArrangement({
     const anchorHz = degreeToHz(maqam.degrees, tonicCents, anchorIdx, 0);
     const intervalCents = isUpper ? ghammazInterval : safeIntervalCents;
 
-    // Modal bass locked strictly to every Dum hit
     for (const dumSample of bar.dumPositions) {
-      synthModalBass(
-        bassL,
-        bassR,
+      synthModalBassAndCello(
+        bassL, bassR, celloL, celloR,
         dumSample,
-        Math.round(sampleRate * secPerBeat * 1.4),
+        Math.round(sampleRate * secPerBeat * 1.45),
         anchorHz,
         sampleRate,
-        styleId === 'inshad' ? 0.65 : 0.92
+        styleId.startsWith('inshad') ? 0.65 : 0.92
       );
     }
 
-    // Consonant modal Ah'at/String bed across bar
-    addModalPadSegment(
-      padL,
-      padR,
+    addStringsAndAhatPad(
+      padL, padR,
       bar.startSample,
       Math.max(1, bar.endSample - bar.startSample),
       anchorHz,
       intervalCents,
       sampleRate,
-      styleId === 'inshad' ? 1.05 : 0.85
+      styleId.startsWith('inshad') ? 1.05 : 0.85,
+      hasAhat
     );
+    if (hasAhat) activeInstruments.add('ahat_choir');
 
-    // Heterophonic Oud softly shadows voiced strong beats
+    // Heterophonic Oud shadowing while singing
     const barBeats = Math.max(1, beatGrid.beatsPerBar);
     for (let b = 0; b < barBeats; b++) {
       const slotSec = bar.startSec + b * secPerBeat;
       const slotFrame = Math.min(f0Hz.length - 1, Math.floor(slotSec * fsFrames));
       if (vadMask[slotFrame] && f0Hz[slotFrame] > 55) {
-        const absC = 1200 * Math.log2(f0Hz[slotFrame] / F_REF);
-        const degIdx = nearestDegreeIndex(absC, tonicCents, maqam.degrees);
-        const oudHz = degreeToHz(maqam.degrees, tonicCents, degIdx, 0);
-        // Subtle ornamental octave/unison choice
-        const targetHz = oudHz < 160 ? oudHz * 2 : oudHz > 420 ? oudHz * 0.5 : oudHz;
-        synthOudPluck(
-          oudL,
-          oudR,
-          Math.round(slotSec * sampleRate),
-          Math.round(sampleRate * secPerBeat * 1.1),
-          targetHz,
-          sampleRate,
-          b === 0 ? 0.62 : 0.44,
-          -0.38,
-          rng
-        );
+        const degIdx = nearestDegreeIndex(1200 * Math.log2(f0Hz[slotFrame] / F_REF), tonicCents, maqam.degrees);
+        let oudHz = degreeToHz(maqam.degrees, tonicCents, degIdx, 0);
+        if (oudHz < 160) oudHz *= 2;
+        if (oudHz > 420) oudHz *= 0.5;
+        synthOudPluck(oudL, oudR, Math.round(slotSec * sampleRate), Math.round(sampleRate * secPerBeat * 1.1), oudHz, sampleRate, b === 0 ? 0.62 : 0.44, -0.38, rng);
         events.push({ type: 'oud_shadow', sec: slotSec, degree: degIdx });
       }
     }
   }
 
-  // 2) Call-and-Response Qanun / Nay Lazzma during vocal pauses >= 0.55 s
+  // Call-and-Response Lazzma cycling Qanun, Nay, Kola, and Rababa!
   const pauses = findVocalPauses(pitchData, Math.max(0.5, secPerBeat * 0.95));
+  const replyOrder = ['qanun', 'nay', 'rababa', 'kola'];
   let lazzmaCount = 0;
   for (let p = 0; p < pauses.length; p++) {
     const pause = pauses[p];
-    // Find last sung degree prior to pause
     const endF = Math.max(0, Math.floor(pause.startSec * fsFrames) - 1);
     let lastDeg = ghammazIdx;
     for (let f = endF; f >= 0 && f > endF - 40; f--) {
@@ -339,9 +349,9 @@ export function buildMicrotonalArrangement({
     const availSec = Math.max(0.35, pause.durSec - 0.16);
     const stepSec = clamp(secPerBeat * 0.5, 0.2, 0.36);
     const numNotes = Math.min(5, Math.max(2, Math.floor(availSec / stepSec)));
-    const useQanun = p % 2 === 0;
+    const inst = replyOrder[p % replyOrder.length];
+    activeInstruments.add(inst);
 
-    // Descend gracefully from lastDeg toward Qarar (0)
     for (let k = 0; k < numNotes; k++) {
       const progress = k / Math.max(1, numNotes - 1);
       const deg = Math.round(lastDeg * (1 - progress));
@@ -350,36 +360,44 @@ export function buildMicrotonalArrangement({
       while (hz < 220) hz *= 2;
       const noteStart = Math.round((startSec + k * stepSec) * sampleRate);
       const noteDur = Math.round(stepSec * (k === numNotes - 1 ? 1.85 : 1.05) * sampleRate);
-      if (useQanun) {
-        synthQanunPluck(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.65, 0.42, rng);
-      } else {
-        synthNayNote(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.72, 0.36, rng);
-      }
+      if (inst === 'qanun') synthQanunPluck(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.65, 0.42, rng);
+      else if (inst === 'nay') synthNayOrKola(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.72, 0.36, rng, false);
+      else if (inst === 'kola') synthNayOrKola(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.78, -0.28, rng, true);
+      else synthRababaPhrase(lazzmaL, lazzmaR, noteStart, noteDur, hz, sampleRate, 0.68, 0.24, rng);
     }
     lazzmaCount++;
-    events.push({ type: useQanun ? 'qanun_lazzma' : 'nay_lazzma', sec: startSec, notes: numNotes });
+    events.push({ type: `${inst}_lazzma`, sec: startSec, notes: numNotes });
   }
 
-  // Combine melodic bus for sidechain spectral unmasking
+  // Optional Path 5-b Hybrid Phase-Locked Harmonic Texture
+  if (mode === '5b') {
+    addHybridLoRaTexture(textureL, textureR, beatGrid, tonicHz, safeIntervalCents, sampleRate);
+    activeInstruments.add('hybrid_lora_texture');
+  }
+
   const melodicL = new Float32Array(totalSamples);
   const melodicR = new Float32Array(totalSamples);
   for (let i = 0; i < totalSamples; i++) {
-    melodicL[i] = padL[i] + oudL[i] + lazzmaL[i];
-    melodicR[i] = padR[i] + oudR[i] + lazzmaR[i];
+    melodicL[i] = celloL[i] + padL[i] + oudL[i] + lazzmaL[i] + textureL[i];
+    melodicR[i] = celloR[i] + padR[i] + oudR[i] + lazzmaR[i] + textureR[i];
   }
 
   return {
+    mode,
     scalaText,
     safeIntervalCents,
     tonicHz,
     maqam,
     lazzmaCount,
+    activeInstruments: [...activeInstruments],
     events,
     stems: {
       bass: { L: bassL, R: bassR },
+      cello: { L: celloL, R: celloR },
       pad: { L: padL, R: padR },
       oud: { L: oudL, R: oudR },
       lazzma: { L: lazzmaL, R: lazzmaR },
+      texture: { L: textureL, R: textureR },
       melodicBus: { L: melodicL, R: melodicR },
     },
     elapsedMs: performance.now() - t0,
