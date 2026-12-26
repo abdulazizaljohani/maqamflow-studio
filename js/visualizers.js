@@ -60,6 +60,17 @@ export function drawWaveformSync(canvas, { rawPcm, cleanPcm, dumPositions = [], 
     ctx.stroke();
   }
 
+  let dispPeak = 0.05;
+  for (const p of [rawPcm, cleanPcm]) {
+    if (!p) continue;
+    const stride = Math.max(1, Math.floor(p.length / 4000));
+    for (let i = 0; i < p.length; i += stride) {
+      const a = Math.abs(p[i]);
+      if (a > dispPeak) dispPeak = a;
+    }
+  }
+  const yScale = (mid * 0.82) / dispPeak;
+
   const drawWave = (pcm, color, alpha = 1) => {
     if (!pcm || !pcm.length) return;
     ctx.save();
@@ -76,10 +87,10 @@ export function drawWaveformSync(canvas, { rawPcm, cleanPcm, dumPositions = [], 
         if (s < min) min = s;
         if (s > max) max = s;
       }
-      const y1 = mid - max * (mid * 0.85);
-      const y2 = mid - min * (mid * 0.85);
+      const y1 = Math.max(4, Math.min(h - 4, mid - max * yScale));
+      const y2 = Math.max(4, Math.min(h - 4, mid - min * yScale));
       ctx.moveTo(x, y1);
-      ctx.lineTo(x, Math.max(y1 + 0.5, y2));
+      ctx.lineTo(x, Math.max(y1 + 0.6, y2));
     }
     ctx.stroke();
     ctx.restore();

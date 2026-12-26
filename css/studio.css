@@ -288,10 +288,11 @@ html, body {
 
 .params-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
+  align-items: end;
 }
 
 .field {
@@ -300,6 +301,7 @@ html, body {
   gap: 6px;
   font-size: 0.82rem;
   color: var(--text-muted);
+  min-width: 0;
 }
 
 .field strong {
@@ -308,13 +310,14 @@ html, body {
 }
 
 .field select {
+  width: 100%;
   background: var(--bg-input);
   color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   font-family: var(--font-ar);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
 .field input[type="range"] {
@@ -639,6 +642,9 @@ html, body {
 
 /* Mobile Responsive */
 @media (max-width: 860px) {
+  .params-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .studio-grid {
     grid-template-columns: 1fr;
   }
@@ -649,6 +655,9 @@ html, body {
 }
 
 @media (max-width: 520px) {
+  .params-grid {
+    grid-template-columns: 1fr;
+  }
   .topbar, .workspace, .footer {
     padding-inline: 14px;
   }
