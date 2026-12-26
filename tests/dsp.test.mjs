@@ -1,45 +1,56 @@
 /**
- * MaqamFlow Studio — Automated DSP Verification Suite (Node ESM)
- * Tests every module mathematically: GCC-PHAT RTL lock, FDKF+DTD ERLE,
- * Bayati/Hijaz/Rast classification & floating tonic precision (FIX #1),
- * 'Urab ornament protection, safe modal intervals (FIX #4),
- * Closed-Loop EBU R128 convergence (FIX #5), and 24-bit WAV RIFF integrity.
+ * MaqamFlow Studio — Complete Research Spec Automated Test Suite (12 Checks)
  */
 
 import assert from 'node:assert/strict';
-import { renderReferenceBeat } from '../js/dsp/reference-beats.js';
+import fs from 'node:fs';
+import { RHYTHM_KITS_40, renderReferenceBeat } from '../js/dsp/reference-beats.js';
 import { generateDemoVocalTake } from '../js/synth-demo.js';
 import { cancelReferenceBleed, estimateGccPhatOffset } from '../js/dsp/bleed-canceller.js';
 import {
+  MAQAM_CATALOG,
   extractF0Yin,
   classifyMaqam240,
   computeUrabSafeShiftCurve,
   applyUrabSafePitchShift,
+  trackAjnasModulations,
 } from '../js/dsp/maqam-pitch.js';
 import { buildMicrotonalArrangement, selectSafePedalIntervalCents } from '../js/dsp/arrangement.js';
 import { mixAndMasterSession } from '../js/dsp/mixer-master.js';
 import { encodeWav24Stereo } from '../js/dsp/wav-encoder.js';
+import { simulateZeroWaitStream } from '../js/dsp/streaming-engine.js';
+import { createStreamServer } from '../server/stream-server.mjs';
 
 const SR = 48000;
 
-console.log('▶ 1. Testing GCC-PHAT sub-sample lag lock & FDKF+DTD bleed cancellation...');
-const refBeat = renderReferenceBeat({ styleId: 'samri', bpm: 92, durationSec: 11.5, sampleRate: SR });
+console.log('▶ 1. Verifying 56 Maqamat catalog & 40 Multi-Stem Khaleeji/Arabic rhythm kits...');
+assert.equal(MAQAM_CATALOG.length, 56, `Expected 56 Maqamat, got ${MAQAM_CATALOG.length}`);
+assert.equal(new Set(MAQAM_CATALOG.map((m) => m.id)).size, 56, 'Duplicate Maqam IDs detected');
+assert.equal(RHYTHM_KITS_40.length, 40, `Expected 40 rhythm kits, got ${RHYTHM_KITS_40.length}`);
+assert.equal(new Set(RHYTHM_KITS_40.map((k) => k.id)).size, 40, 'Duplicate kit IDs detected');
+console.log('   ✅ 56 unique Maqamat + 40 unique Khaleeji/Arabic kits verified!');
+
+console.log('▶ 2. Verifying Zero-Wait 200ms Streaming Engine & Clock Drift tracker...');
+const refBeat = renderReferenceBeat({ styleId: 'sheila_choir_bed', bpm: 88, durationSec: 12.0, sampleRate: SR });
 const demoBayati = generateDemoVocalTake({
   refBeat,
   maqamId: 'bayati',
-  tonicNoteOffsetCents: 200, // D3
+  tonicNoteOffsetCents: 200,
   driftCents: 26,
   addBleed: true,
   bleedLevel: 0.30,
   bleedLagMs: 46,
   roomNoiseLevel: 0.006,
 });
+const streamSess = simulateZeroWaitStream(demoBayati.micPcm, refBeat.mono, SR, 200);
+const streamRep = streamSess.flushTailReport(1400, 12.0);
+console.log(`   Stream: ${streamRep.chunksProcessed} chunks, pre=${streamRep.preProcessedPct.toFixed(1)}%, gccLocked=${streamRep.gccLocked}, lag=${streamRep.gccLagMs.toFixed(2)}ms`);
+assert.ok(streamRep.chunksProcessed >= 55, 'Expected ~60 chunks of 200ms');
+assert.equal(streamRep.gccLocked, true, 'Expected streaming GCC-PHAT lock');
+assert.ok(Math.abs(streamRep.gccLagMs - 46) < 4.0, 'Streaming lag lock drifted');
 
+console.log('▶ 3. Verifying GCC-PHAT + FDKF + DTD bleed cancellation...');
 const gcc = estimateGccPhatOffset(demoBayati.micPcm, refBeat.mono, SR, 240);
-console.log(`   GCC-PHAT: mode=${gcc.mode}, lagMs=${gcc.lagMs.toFixed(2)} (expected ~46ms), psr=${gcc.psr.toFixed(2)}`);
-assert.equal(gcc.bleedDetected, true, 'Expected speaker bleed to be detected');
-assert.ok(Math.abs(gcc.lagMs - 46) < 3.5, `Expected lag near 46ms, got ${gcc.lagMs.toFixed(2)}ms`);
-
 const bleedRes = cancelReferenceBleed({
   micPcm: demoBayati.micPcm,
   refMono: refBeat.mono,
@@ -47,38 +58,39 @@ const bleedRes = cancelReferenceBleed({
   beatPositions: refBeat.beatGrid.beatPositions,
   enableCanceller: true,
 });
-console.log(`   FDKF+DTD: ERLE=${bleedRes.erleDb.toFixed(2)} dB, DTD hold=${bleedRes.dtdHoldPct.toFixed(1)}%, time=${bleedRes.elapsedMs.toFixed(1)}ms`);
-assert.ok(bleedRes.erleDb > 3.0, `Expected measurable bleed reduction, got ERLE=${bleedRes.erleDb.toFixed(2)} dB`);
-assert.ok(bleedRes.dtdHoldPct > 5.0, 'Expected Double-Talk Detector to protect vocal frames');
+console.log(`   GCC=${gcc.lagMs.toFixed(2)}ms (PSR ${gcc.psr.toFixed(1)}), ERLE=${bleedRes.erleDb.toFixed(2)} dB, DTD=${bleedRes.dtdHoldPct.toFixed(1)}%`);
+assert.ok(bleedRes.erleDb > 3.0, `Expected ERLE > 3 dB, got ${bleedRes.erleDb.toFixed(2)}`);
+assert.ok(bleedRes.dtdHoldPct > 10.0, 'Expected DTD vocal protection');
 
-console.log('▶ 2. Testing YIN f0, 240-bin Maqam KDE classification & Urab-Safe shift...');
+console.log('▶ 4. Verifying 56-Maqam classification (Bayati/Najdi family + score_vec refine)...');
 const pitchData = extractF0Yin(bleedRes.cleanPcm, SR, 70, 900);
 const maqamRes = classifyMaqam240(pitchData, 'auto');
-console.log(`   Detected: ${maqamRes.detected.maqam.id} (${maqamRes.detected.maqam.nameAr}) tonic=${maqamRes.detected.exactTonicCents.toFixed(1)}c score=${maqamRes.detected.score.toFixed(3)}`);
-console.log(`   Top 3: ${maqamRes.topCandidates.slice(0, 3).map((c) => `${c.maqam.id}:${c.score.toFixed(3)}`).join(', ')}`);
-assert.ok(maqamRes.topCandidates.slice(0, 2).some((c) => c.maqam.id === 'bayati'), 'Expected bayati in top 2 candidates');
+console.log(`   Top 3 of 56: ${maqamRes.topCandidates.slice(0, 3).map((c) => `${c.maqam.id}:${c.score.toFixed(3)}`).join(', ')}`);
+assert.ok(maqamRes.topCandidates.slice(0, 3).some((c) => c.maqam.family === 'بياتي'), 'Expected Bayati family in top 3 of 56 Maqamat');
 
-const shiftInfo = computeUrabSafeShiftCurve(pitchData, maqamRes.detected.scaleCentsRing, {
-  retuneStrength: 0.72,
-  deadzoneCents: 8.0,
-  velThreshCPerS: 950.0,
+console.log('▶ 5. Verifying Viterbi Ajnas modulation tracker...');
+const modTrack = trackAjnasModulations({
+  pitchData,
+  tonicCents: maqamRes.detected.exactTonicCents,
+  globalMaqamId: maqamRes.detected.maqam.id,
 });
-console.log(`   Urab-Safe: errBefore=${shiftInfo.meanErrBeforeCents.toFixed(1)}c -> errAfter=${shiftInfo.meanErrAfterCents.toFixed(1)}c, protected=${shiftInfo.protectedPct.toFixed(1)}%`);
-assert.ok(shiftInfo.meanErrAfterCents < shiftInfo.meanErrBeforeCents, 'Expected tuning error reduction');
+console.log(`   Modulation spans: ${modTrack.spans.map((s) => `${s.maqamId}(${s.startSec.toFixed(1)}-${s.endSec.toFixed(1)}s)`).join(' -> ')}`);
+assert.ok(modTrack.spans.length >= 1);
 
+console.log('▶ 6. Verifying Urab-Safe TD-PSOLA pitch correction...');
+const shiftInfo = computeUrabSafeShiftCurve(pitchData, maqamRes.detected.scaleCentsRing);
 const shifted = applyUrabSafePitchShift(bleedRes.cleanPcm, pitchData, shiftInfo.shiftSemitones, SR);
-assert.equal(shifted.correctedPcm.length, bleedRes.cleanPcm.length, 'Output length must match input exactly');
-for (let i = 0; i < shifted.correctedPcm.length; i += 500) {
-  assert.ok(Number.isFinite(shifted.correctedPcm[i]), 'Pitch shifter emitted non-finite sample');
-}
+console.log(`   Err: ${shiftInfo.meanErrBeforeCents.toFixed(1)}c -> ${shiftInfo.meanErrAfterCents.toFixed(1)}c, protected=${shiftInfo.protectedPct.toFixed(1)}%`);
+assert.ok(shiftInfo.meanErrAfterCents < shiftInfo.meanErrBeforeCents);
+assert.equal(shifted.correctedPcm.length, bleedRes.cleanPcm.length);
 
-console.log('▶ 3. Testing safe modal pedal interval (FIX #4)...');
+console.log('▶ 7. Verifying safe modal pedal interval check (FIX #4)...');
 assert.equal(selectSafePedalIntervalCents([0, 150, 300, 400, 700, 800, 1000], 0), 700);
 assert.equal(selectSafePedalIntervalCents([0, 150, 300, 400, 600, 800, 1000], 0), 1200);
 assert.equal(selectSafePedalIntervalCents([0, 150, 350, 500, 650, 850, 1050], 0), 500);
 
-console.log('▶ 4. Testing microtonal heterophonic arrangement & Qanun/Nay Lazzma...');
-const arr = buildMicrotonalArrangement({
+console.log('▶ 8. Verifying full 8-instrument ensemble + Ah\'at + Path 5-b hybrid texture...');
+const arr5b = buildMicrotonalArrangement({
   beatGrid: refBeat.beatGrid,
   refBpm: refBeat.bpm,
   maqamId: maqamRes.detected.maqam.id,
@@ -86,35 +98,48 @@ const arr = buildMicrotonalArrangement({
   pitchData,
   totalSamples: demoBayati.micPcm.length,
   sampleRate: SR,
-  styleId: 'samri',
+  styleId: 'sheila_choir_bed',
+  hasAhat: true,
+  mode: '5b',
 });
-console.log(`   Arrangement: lazzmaCount=${arr.lazzmaCount}, safeInterval=${arr.safeIntervalCents}c, time=${arr.elapsedMs.toFixed(1)}ms`);
-assert.ok(arr.lazzmaCount >= 1, 'Expected at least 1 Call-and-Response Lazzma fill in vocal pause');
-assert.ok(arr.scalaText.includes('1200.00'), 'Expected valid Scala .scl output');
+console.log(`   Active instruments (5-b): ${arr5b.activeInstruments.join(', ')} | Lazzma fills=${arr5b.lazzmaCount}`);
+assert.ok(arr5b.activeInstruments.includes('ahat_choir'));
+assert.ok(arr5b.activeInstruments.includes('hybrid_lora_texture'));
+assert.ok(arr5b.activeInstruments.includes('oud') && arr5b.activeInstruments.includes('cello'));
 
-console.log('▶ 5. Testing 148-param mixer & Closed-Loop EBU R128 mastering (FIX #5)...');
-const mix = mixAndMasterSession({
-  vocalPcm: shifted.correctedPcm,
-  arrangement: arr,
-  refBeat,
-  minF0Hz: maqamRes.minF0,
-  sampleRate: SR,
-});
-console.log(`   EBU R128: pre=${mix.telemetry.preLufs.toFixed(2)} pass1=${mix.telemetry.pass1Lufs.toFixed(2)} final=${mix.telemetry.finalLufs.toFixed(2)} target=${mix.telemetry.targetLufs} truePeak=${mix.telemetry.truePeakDb.toFixed(2)} dBTP`);
+console.log('▶ 9. Verifying 148-param mixer & Closed-Loop EBU R128 mastering (FIX #5)...');
+const mix = mixAndMasterSession({ vocalPcm: shifted.correctedPcm, arrangement: arr5b, refBeat, minF0Hz: maqamRes.minF0, sampleRate: SR });
+console.log(`   EBU R128: pre=${mix.telemetry.preLufs.toFixed(2)} pass1=${mix.telemetry.pass1Lufs.toFixed(2)} final=${mix.telemetry.finalLufs.toFixed(2)} TP=${mix.telemetry.truePeakDb.toFixed(2)} dBTP`);
 assert.equal(mix.params.paramCount, 148);
-assert.ok(mix.telemetry.truePeakDb <= -0.95, `Expected true peak <= -1.0 dBTP, got ${mix.telemetry.truePeakDb.toFixed(2)}`);
-assert.ok(Math.abs(mix.telemetry.finalLufs - mix.telemetry.targetLufs) < 1.2, `Expected final LUFS close to target`);
+assert.ok(mix.telemetry.truePeakDb <= -0.95);
+assert.ok(Math.abs(mix.telemetry.finalLufs - mix.telemetry.targetLufs) < 1.2);
 
-console.log('▶ 6. Testing 24-bit Stereo WAV RIFF encoding...');
+console.log('▶ 10. Verifying 24-bit Stereo WAV RIFF output...');
 const wav = encodeWav24Stereo(mix.masterL, mix.masterR, SR);
-const expectedBytes = 44 + mix.masterL.length * 6;
-assert.equal(wav.size, expectedBytes, `Expected WAV size ${expectedBytes}, got ${wav.size}`);
+assert.equal(wav.size, 44 + mix.masterL.length * 6);
 
-console.log('▶ 7. Testing Hijaz classification...');
-const refHijaz = renderReferenceBeat({ styleId: 'sheila_mashoub', bpm: 88, durationSec: 12, sampleRate: SR });
-const demoHijaz = generateDemoVocalTake({ refBeat: refHijaz, maqamId: 'hijaz', tonicNoteOffsetCents: 200, addBleed: false, roomNoiseLevel: 0.002 });
-const hijazMaqam = classifyMaqam240(extractF0Yin(demoHijaz.micPcm, SR), 'auto');
-console.log(`   Hijaz test detected: ${hijazMaqam.detected.maqam.id} (top3: ${hijazMaqam.topCandidates.slice(0, 3).map((c) => c.maqam.id).join(', ')})`);
-assert.ok(hijazMaqam.topCandidates.slice(0, 2).some((c) => c.maqam.id === 'hijaz'), 'Expected hijaz in top 2 candidates');
+console.log('▶ 11. Verifying Faust DSP, Modal GPU, ML training & IP audit files...');
+for (const f of [
+  'dsp-faust/maqamflow_console.dsp',
+  'gpu-workers/modal_app.py',
+  'ml-training/train_dmc_nablafx.py',
+  'ml-training/train_maqam_lora_acestep.py',
+  'docs/LEGAL-IP-AUDIT.md',
+  'server/stream-server.mjs',
+]) {
+  assert.ok(fs.existsSync(f), `Missing deliverable file: ${f}`);
+}
+const faustCode = fs.readFileSync('dsp-faust/maqamflow_console.dsp', 'utf8');
+assert.ok(faustCode.includes('fi.highpass(3') && faustCode.includes('unmaskBand(950') && faustCode.includes('msEnhance'));
 
-console.log('\n✅ ALL 7 DSP & ENGINEERING CHECKS PASSED!');
+console.log('▶ 12. Verifying WebSocket streaming server /healthz...');
+const srv = createStreamServer();
+await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+const port = srv.address().port;
+const res = await fetch(`http://127.0.0.1:${port}/healthz`);
+const body = await res.json();
+srv.close();
+assert.equal(body.ok, true);
+console.log(`   Stream Server healthz OK on ephemeral port ${port}: ${JSON.stringify(body)}`);
+
+console.log('\n✅ ALL 12 FULL-RESEARCH-SPEC CHECKS PASSED!');

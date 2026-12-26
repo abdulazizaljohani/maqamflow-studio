@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مقام فلو ستوديو — الإنتاج والتوزيع والمكساج الصوتي الفوري</title>
+  <title>مقام فلو ستوديو — المنصة الهندسية الكاملة للإنتاج الصوتي الفوري</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d89b3c'/%3E%3Crect x='9' y='8' width='14' height='16' rx='2' fill='none' stroke='%2313110d' stroke-width='2.5'/%3E%3C/svg%3E" />
-  <meta name="description" content="منصة مؤتمتة فورية لإنتاج وتوزيع ومكساج الشيلات والإنشاد والسامري والأغنية العربية مع حفظ كامل لموجة الصوت البشري الأصلية وتصحيح مقامات ربع التون الحافظ للعُرَب." />
+  <meta name="description" content="منصة مؤتمتة فورية تحقق كامل مواصفات البحث: 56 مقاماً عربياً وخليجياً ويمنياً، 40 قالباً إيقاعياً معيارياً، 8 آلات شرقية، بث صفري الانتظار 200ms، FDKF+DTD، Viterbi للأجناس، ومكساج بارامتري 148 معامل مع EBU R128 مغلق." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -17,7 +17,7 @@
       <div class="brand-mark" aria-hidden="true"></div>
       <div>
         <h1>مقام فلو ستوديو</h1>
-        <p class="subtitle">الإنتاج والتوزيع والمكساج الفوري للموسيقى العربية والخليجية</p>
+        <p class="subtitle">56 مقاماً · 40 قالباً خليجياً · 8 آلات شرقية · بث 200ms صفري الانتظار · 100% صوت بشري أصلي</p>
       </div>
     </div>
     <div class="topbar-meta">
@@ -57,7 +57,7 @@
 
       <div class="params-grid">
         <label class="field">
-          <span>القالب الإيقاعي المرجعي</span>
+          <span>القالب الإيقاعي المرجعي (40 قالباً مملوكاً)</span>
           <select id="selStyle"></select>
         </label>
 
@@ -67,13 +67,8 @@
         </label>
 
         <label class="field">
-          <span>المقام المستهدف</span>
+          <span>المقام المستهدف (56 مقاماً)</span>
           <select id="selMaqam"></select>
-        </label>
-
-        <label class="field">
-          <span>قوة تصحيح ربع التون <strong id="retuneVal" class="mono">72%</strong></span>
-          <input id="rngRetune" type="range" min="0" max="100" step="1" value="72" />
         </label>
 
         <label class="field">
@@ -85,8 +80,21 @@
           </select>
         </label>
 
-        <label class="field toggle-field">
-          <span>عزل تسرب السماعة المرجعي (FDKF + DTD)</span>
+        <label class="field">
+          <span>المسار المعماري للتوزيع</span>
+          <select id="selArchPath">
+            <option value="5b">المسار 5-ب (الفائز: رمزي + نسيج مقفل الشبكة)</option>
+            <option value="5a">المسار 5-أ (القياسي فائق السرعة ~1.48s)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>قوة تصحيح ربع التون <strong id="retuneVal" class="mono">72%</strong></span>
+          <input id="rngRetune" type="range" min="0" max="100" step="1" value="72" />
+        </label>
+
+        <label class="field toggle-field span-full">
+          <span>عزل تسرب السماعة المرجعي (GCC-PHAT + Clock Drift + FDKF + DTD)</span>
           <input id="chkBleed" type="checkbox" checked />
         </label>
       </div>
@@ -113,7 +121,7 @@
         <button class="ab-btn active" data-mode="master" type="button" disabled>الماستر النهائي</button>
         <button class="ab-btn" data-mode="raw" type="button" disabled>الخام قبل المعالجة</button>
         <button class="ab-btn" data-mode="vocal" type="button" disabled>الغناء المنظف</button>
-        <button class="ab-btn" data-mode="arrangement" type="button" disabled>التوزيع الشرقي</button>
+        <button class="ab-btn" data-mode="arrangement" type="button" disabled>التوزيع (8 آلات)</button>
         <button class="ab-btn" data-mode="beat" type="button" disabled>الإيقاع فقط</button>
       </div>
     </section>
@@ -121,11 +129,11 @@
     <!-- Key Telemetry Metrics Strip -->
     <section class="telemetry-strip" aria-label="ملخص القياسات الهندسية">
       <div class="metric">
-        <span class="metric-label">زمن المعالجة بعد الإيقاف</span>
+        <span class="metric-label">زمن المعالجة الفعلي / النمذجة</span>
         <strong id="mTotalMs" class="mono gold">— ms</strong>
       </div>
       <div class="metric">
-        <span class="metric-label">المقام والقرار المكتشف</span>
+        <span class="metric-label">المقام والقرار (56 مقاماً)</span>
         <strong id="mMaqam">—</strong>
       </div>
       <div class="metric">
@@ -137,7 +145,7 @@
         <strong id="mUrab" class="mono emerald">—</strong>
       </div>
       <div class="metric">
-        <span class="metric-label">الجهارة والقمم الحقيقية</span>
+        <span class="metric-label">EBU R128 / القمم الحقيقية</span>
         <strong id="mLufs" class="mono">—</strong>
       </div>
     </section>
@@ -146,10 +154,11 @@
     <section class="studio-grid">
       <article class="panel panel-wide">
         <div class="panel-head">
-          <h2>الموجة الصوتية والقفل الطوري (GCC-PHAT + FDKF)</h2>
+          <h2>الموجة الصوتية والقفل الطوري والبث المتدفق (200ms Packets + Clock Drift)</h2>
           <span id="syncDetail" class="mono muted-note">انتظار الإشارة الصوتية</span>
         </div>
         <canvas id="cvWaveform" class="studio-canvas" height="165"></canvas>
+        <div id="instBadges" class="candidate-list"></div>
       </article>
 
       <article class="panel">
@@ -163,10 +172,11 @@
 
       <article class="panel">
         <div class="panel-head">
-          <h2>منحنى النغمة وحماية العُرَب والاهتزاز</h2>
+          <h2>منحنى النغمة وحماية العُرَب + تحولات Viterbi</h2>
           <span id="pitchErrDetail" class="mono muted-note">خطأ: — ← —</span>
         </div>
         <canvas id="cvPitch" class="studio-canvas" height="250"></canvas>
+        <div id="modSpans" class="candidate-list"></div>
       </article>
 
       <article class="panel">
@@ -183,8 +193,35 @@
           <span id="lufsLoopNote" class="mono muted-note">قياس ثنائي مغلق</span>
         </div>
         <div id="pipelineBreakdown" class="breakdown-list">
-          <p class="empty-hint">اضغط «تجربة فورية» أو سجّل بصوتك لعرض ميزانية الزمن الفعلية بالمللي ثانية ومعاملات الـ DSP.</p>
+          <p class="empty-hint">اضغط «تجربة فورية» أو سجّل بصوتك لعرض ميزانية الزمن الفعلية والانتقالات المقامية.</p>
         </div>
+      </article>
+    </section>
+
+    <!-- Research Benchmark Charts Section (All 3 embedded charts from Gemini report!) -->
+    <section class="studio-grid" aria-label="تحليلات البحث والمقارنة واقتصاديات الوحدة">
+      <article class="panel panel-wide">
+        <div class="panel-head">
+          <h2>مقارنة المسارات الخمسة: زمن التسليم والتكلفة الشهرية عند 100,000 أغنية (بيانات البحث)</h2>
+          <span class="mono muted-note">5-أ: $532 / 1.48s · 5-ب: $949 / 2.93s · RoEx: $215k / 180s</span>
+        </div>
+        <canvas id="cvBenchCompare" class="studio-canvas" height="210"></canvas>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>تفكيك ميزانية الزمن بالمللي ثانية (المسار الحرج بعد الإيقاف)</h2>
+          <span class="mono muted-note">12 مرحلة (98.8% أثناء الغناء)</span>
+        </div>
+        <canvas id="cvBenchWaterfall" class="studio-canvas" height="250"></canvas>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>خطأ الأوتوتيون الغربي (12-TET) مقارنة بالمحرك المقامي</h2>
+          <span class="mono muted-note">مثال: مقام البياتي (قرار D3 + 2¢)</span>
+        </div>
+        <canvas id="cvBenchTet" class="studio-canvas" height="250"></canvas>
       </article>
     </section>
 
@@ -197,31 +234,27 @@
       <div class="export-actions">
         <button id="btnExpMaster" class="btn btn-primary" type="button" disabled>تحميل الماستر (WAV 24-bit)</button>
         <button id="btnExpVocal" class="btn btn-secondary" type="button" disabled>مسار الغناء المعالج</button>
-        <button id="btnExpArr" class="btn btn-secondary" type="button" disabled>مسار التوزيع فقط</button>
+        <button id="btnExpArr" class="btn btn-secondary" type="button" disabled>مسار التوزيع (8 آلات)</button>
         <button id="btnExpScala" class="btn btn-secondary" type="button" disabled>جدول دوزان (.scl)</button>
         <button id="btnExpJson" class="btn btn-secondary" type="button" disabled>معاملات المكساج (.json)</button>
       </div>
     </section>
 
     <details class="arch-note">
-      <summary>الحدود الهندسية والربط مع المرحلة الثانية والثالثة (GPU / Cloud Rust)</summary>
+      <summary>الشفافية الهندسية: ما يعمل فورياً هنا vs. ملفات النشر السحابي (Faust / Rust / Modal GPU)</summary>
       <div class="arch-body">
-        <p>تعمل هذه النسخة بالكامل فورياً داخل المتصفح عبر محرك DSP حقيقي بـ JavaScript وAudioWorklet دون خادم GPU خارجي. ويتضمن المستودع نواة <code>rust-dsp-core/</code> المطابقة للخوارزميات الحرجة مع التصحيحات السبعة المعتمدة:</p>
         <ul>
-          <li>تنقيح قمة القرار القطعية المكافئة على متجه الارتباط <code>score_vec</code> مع قالب قفلات مستقل <code>T_cad</code>.</li>
-          <li>كاشف الكلام المزدوج <code>Double-Talk Detector</code> لتجميد أوزان مرشح كالمان أثناء الغناء.</li>
-          <li>فحص مسافات البيدال (700±25 أو 500±25 سنت) قبل توليد أي ديايد وتري لحماية الصبا والسيكاه والحجاز.</li>
-          <li>حلقة قياس <code>EBU R128</code> المغلقة ثنائية المرور بعد المحدد الحقيقي للقمم (<code>-1.0 dBTP</code>).</li>
-          <li>تنبيه فوري لخفض تردد المايكروفون عند اتصال سماعات Bluetooth (وضع HFP/SCO 16 kHz) والتحقق من تعطيل AEC/AGC.</li>
-          <li>في المرحلتين 2 و3 تُربط حاويات GPU (<code>Mel-Band RoFormer TensorRT FP16</code> + <code>FCPE</code> + مكتبة <code>libsfizz SFZ</code> المملوكة + <code>ACE-Step 1.5 Maqam-LoRA</code>) عبر واجهة WebTransport/WebSocket الثنائية.</li>
+          <li><strong>يعمل فعلياً داخل المتصفح الآن:</strong> <code>56</code> مقاماً عربياً وخليجياً ويمنياً + <code>Viterbi</code> للانتقالات بين الأجناس، <code>40</code> قالباً إيقاعياً معيارياً مملوكاً، <code>8</code> آلات شرقية (عود، قانون، ناي، كولة، ربابة، كمانات عربية، تشيللو، باص) + آهات، محرك بث <code>200 ms</code> مع تتبع انحراف الساعة <code>Clock Drift</code>، <code>GCC-PHAT + FDKF + DTD</code>، مصحح <code>TD-PSOLA</code> حافظ للعُرَب، و148 معامل مكساج + <code>EBU R128</code> مغلق.</li>
+          <li><strong>ملفات الإنتاج الخادمية الجاهزة بالمستودع:</strong> نواة <code>rust-dsp-core/</code> (10 اختبارات ناجحة + بروتوكول حزم <code>MFST</code>)، كود المكساج الأصلي <code>dsp-faust/maqamflow_console.dsp</code>، خادم البث البديل <code>server/stream-server.mjs</code> (`WebSocket` fallback)، عمال GPU على Modal في <code>gpu-workers/modal_app.py</code> (`RoFormer FP16` + `FCPE` + `ACE-Step 1.5 Maqam-LoRA` ومثبّت الشبكة لإصلاح `Issue #117`)، وسكربتا التدريب <code>ml-training/train_dmc_nablafx.py</code> و<code>train_maqam_lora_acestep.py</code>، والتدقيق القانوني في <code>docs/LEGAL-IP-AUDIT.md</code>.</li>
+          <li><strong>أصول خارجية تتطلب استثماراً بشرياً/عتادياً خارج الكود:</strong> تسجيل الاستوديو البشري بعقود <code>100% Work-for-Hire Buyout</code> لمكتبة <code>SFZ</code> وعينات الإيقاعات الحية وجلسات المكساج البشري، واستئجار بطاقات <code>NVIDIA L40S / H100</code>.</li>
         </ul>
       </div>
     </details>
   </main>
 
   <footer class="footer">
-    <span>مقام فلو ستوديو — معالجة صوتية حتمية 100% دون استنساخ</span>
-    <span class="mono">EBU R128 · 48 kHz / 24-bit · Zero-Resynthesis DSP</span>
+    <span>مقام فلو ستوديو — المعمارية الهجينة الموحدة (المساران 5-أ و5-ب)</span>
+    <span class="mono">56 Maqamat · 40 Kits · 8 Instruments · Faust/Rust/Modal Spec</span>
   </footer>
 
   <script type="module" src="./js/app.js"></script>
