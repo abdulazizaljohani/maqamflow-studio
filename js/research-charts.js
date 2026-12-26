@@ -155,7 +155,7 @@ export function drawTetComparisonChart(canvas) {
     ctx.fillStyle = err !== 0 ? C.coral : C.emerald;
     ctx.textAlign = 'center';
     ctx.font = '11px "IBM Plex Mono", monospace';
-    ctx.fillText(err !== 0 ? '-47¢' : '0¢', cx, botY - barH - 6);
+    ctx.fillText(err !== 0 ? '\u200e-47¢' : '0¢', cx, botY - barH - 6);
 
     ctx.fillStyle = C.muted;
     ctx.font = '10px "IBM Plex Sans Arabic", sans-serif';
